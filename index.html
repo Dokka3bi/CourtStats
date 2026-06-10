@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="CourtStats"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <meta name="theme-color" content="#185FA5"/>
+  <meta name="description" content="Basketball game stats tracker with live scoring, shot chart, heat maps, and AI scout reports."/>
+  <link rel="manifest" href="manifest.json"/>
+  <link rel="apple-touch-icon" href="icons/icon-192.png"/>
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png"/>
+  <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png"/>
+  <title>CourtStats</title>
+  <style>
+    :root {
+      --color-background-primary: #ffffff;
+      --color-background-secondary: #f5f5f5;
+      --color-background-info: #e8f0fe;
+      --color-background-danger: #fde8e8;
+      --color-background-success: #e8fdf0;
+      --color-background-warning: #fef6e8;
+      --color-text-primary: #111111;
+      --color-text-secondary: #555555;
+      --color-text-tertiary: #999999;
+      --color-text-info: #1a56db;
+      --color-text-danger: #c81e1e;
+      --color-text-success: #057a55;
+      --color-text-warning: #b45309;
+      --color-border-secondary: #e0e0e0;
+      --color-border-tertiary: #ebebeb;
+      --border-radius-md: 8px;
+      --border-radius-lg: 12px;
+      --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'SF Mono', SFMono-Regular, Menlo, monospace;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --color-background-primary: #1e1e1e;
+        --color-background-secondary: #2a2a2a;
+        --color-background-info: #1a2744;
+        --color-background-danger: #3a1212;
+        --color-background-success: #0f2e1e;
+        --color-background-warning: #2e1f08;
+        --color-text-primary: #f0f0f0;
+        --color-text-secondary: #aaaaaa;
+        --color-text-tertiary: #666666;
+        --color-text-info: #6ea8fe;
+        --color-text-danger: #f87171;
+        --color-text-success: #34d399;
+        --color-text-warning: #fbbf24;
+        --color-border-secondary: #3a3a3a;
+        --color-border-tertiary: #333333;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html { height: 100%; }
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-background-secondary);
+      color: var(--color-text-primary);
+      min-height: 100%;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
+    .app { max-width: 680px; margin: 0 auto; padding: 1rem 12px; }
+    /* ── NAV ── */
+    .nav { display: flex; gap: 3px; background: var(--color-background-secondary); border-radius: var(--border-radius-lg); padding: 4px; margin-bottom: 1.25rem; position: sticky; top: env(safe-area-inset-top); z-index: 100; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+    .nav-btn { flex: 1; padding: 8px 2px; border: none; background: transparent; border-radius: var(--border-radius-md); font-size: 11px; font-weight: 500; color: var(--color-text-secondary); cursor: pointer; transition: background .15s, color .15s; white-space: nowrap; }
+    .nav-btn.active { background: var(--color-background-primary); color: var(--color-text-primary); border: 0.5px solid var(--color-border-tertiary); }
+    /* ── SECTIONS ── */
+    .section { display: none; }
+    .section.active { display: block; }
+    /* ── CARD ── */
+    .card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1rem 1.25rem; margin-bottom: 12px; }
+    .label { font-size: 12px; color: var(--color-text-secondary); font-weight: 500; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+    /* ── BADGES ── */
+    .badge { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 20px; background: var(--color-background-info); color: var(--color-text-info); }
+    .badge.danger { background: var(--color-background-danger); color: var(--color-text-danger); }
+    .badge.success { background: var(--color-background-success); color: var(--color-text-success); }
+    .badge.warn { background: var(--color-background-warning); color: var(--color-text-warning); }
+    /* ── SCOREBOARD ── */
+    .scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; margin-bottom: 10px; }
+    .team-score { text-align: center; }
+    .team-name-lbl { font-size: 13px; color: var(--color-text-secondary); margin-bottom: 4px; }
+    .score-num { font-size: 42px; font-weight: 500; color: var(--color-text-primary); }
+    .vs { font-size: 16px; font-weight: 500; color: var(--color-text-tertiary); }
+    /* ── CLOCK ── */
+    .period-time { display: flex; gap: 8px; justify-content: center; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+    .period-badge { font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 20px; background: var(--color-background-danger); color: var(--color-text-danger); }
+    .time-display { font-size: 17px; font-weight: 500; color: var(--color-text-primary); font-family: var(--font-mono); min-width: 56px; text-align: center; }
+    /* ── ACTION GRID ── */
+    .action-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; }
+    .action-btn { padding: 10px 3px; border: 0.5px solid var(--color-border-secondary); background: var(--color-background-primary); border-radius: var(--border-radius-md); font-size: 11px; font-weight: 500; color: var(--color-text-primary); cursor: pointer; text-align: center; transition: background .1s; -webkit-user-select: none; user-select: none; }
+    .action-btn:active { transform: scale(0.96); }
+    .action-btn.my { border-color: #185FA5; color: #185FA5; }
+    .action-btn.opp { border-color: #993C1D; color: #993C1D; }
+    /* ── PLAYER SELECT ── */
+    .player-select { width: 100%; padding: 8px 10px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); font-size: 14px; background: var(--color-background-primary); color: var(--color-text-primary); margin-bottom: 8px; }
+    /* ── FEED ── */
+    .feed { max-height: 140px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+    .feed-item { font-size: 12px; padding: 5px 8px; background: var(--color-background-secondary); border-radius: var(--border-radius-md); color: var(--color-text-secondary); display: flex; gap: 8px; align-items: flex-start; }
+    .feed-time { font-family: var(--font-mono); font-size: 11px; color: var(--color-text-tertiary); white-space: nowrap; padding-top: 1px; }
+    /* ── TABLE ── */
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    table { width: 100%; font-size: 12px; border-collapse: collapse; min-width: 520px; }
+    thead th { text-align: left; font-weight: 500; color: var(--color-text-secondary); font-size: 11px; padding: 5px 6px; border-bottom: 0.5px solid var(--color-border-tertiary); white-space: nowrap; }
+    tbody td { padding: 6px; border-bottom: 0.5px solid var(--color-border-tertiary); color: var(--color-text-primary); white-space: nowrap; }
+    tbody tr:last-child td { border-bottom: none; }
+    /* ── INPUTS ── */
+    .input-row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+    .input-row input, .input-row select { flex: 1; min-width: 80px; padding: 8px 10px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); font-size: 14px; background: var(--color-background-primary); color: var(--color-text-primary); }
+    /* ── BUTTONS ── */
+    .btn { padding: 8px 14px; border: 0.5px solid var(--color-border-secondary); background: var(--color-background-primary); border-radius: var(--border-radius-md); font-size: 13px; font-weight: 500; cursor: pointer; color: var(--color-text-primary); transition: background .1s; }
+    .btn:active { opacity: 0.8; }
+    .btn.primary { background: #185FA5; color: #fff; border-color: #185FA5; }
+    .btn.danger-btn { background: var(--color-background-danger); color: var(--color-text-danger); border-color: transparent; }
+    .btn.warn-btn { background: var(--color-background-warning); color: var(--color-text-warning); border-color: transparent; }
+    .btn:disabled { opacity: .4; cursor: default; }
+    /* ── LAYOUT ── */
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .ai-box { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: .75rem; font-size: 13px; color: var(--color-text-secondary); min-height: 60px; line-height: 1.6; }
+    .tab-bar { display: flex; gap: 4px; margin-bottom: 10px; flex-wrap: wrap; }
+    .tab { font-size: 12px; padding: 5px 10px; border: 0.5px solid var(--color-border-tertiary); border-radius: 20px; cursor: pointer; color: var(--color-text-secondary); background: transparent; white-space: nowrap; }
+    .tab.active { background: var(--color-background-secondary); color: var(--color-text-primary); font-weight: 500; }
+    h3 { font-size: 15px; font-weight: 500; color: var(--color-text-primary); margin-bottom: 10px; }
+    h4 { font-size: 13px; font-weight: 500; color: var(--color-text-primary); margin-bottom: 6px; }
+    .bar { height: 6px; background: var(--color-background-secondary); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+    .bar-fill { height: 100%; border-radius: 3px; background: #185FA5; transition: width .4s; }
+    /* ── METRIC GRID ── */
+    .metric-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+    .metric { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: .75rem; text-align: center; }
+    .metric-val { font-size: 22px; font-weight: 500; color: var(--color-text-primary); }
+    .metric-lbl { font-size: 11px; color: var(--color-text-secondary); margin-top: 2px; }
+    /* ── TIMEOUTS ── */
+    .to-block { text-align: center; padding: 10px 8px; border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-md); background: var(--color-background-primary); }
+    .to-dots { display: flex; gap: 5px; justify-content: center; margin: 6px 0; }
+    .to-dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--color-border-secondary); background: transparent; }
+    .to-dot.used { background: #A32D2D; border-color: #A32D2D; }
+    .to-label { font-size: 11px; color: var(--color-text-secondary); margin-bottom: 4px; }
+    .to-btn { padding: 5px 10px; font-size: 12px; border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); background: var(--color-background-primary); color: var(--color-text-primary); cursor: pointer; margin-top: 4px; width: 100%; }
+    .to-btn:disabled { opacity: .4; cursor: default; }
+    .to-btn.undo-to { color: var(--color-text-tertiary); font-size: 11px; border-color: transparent; margin-top: 0; }
+    /* ── SHOT CHART ── */
+    .court-wrap { position: relative; width: 100%; user-select: none; touch-action: none; }
+    .court-wrap canvas { display: block; width: 100%; border-radius: var(--border-radius-md); cursor: crosshair; touch-action: none; }
+    .smbtn { padding: 6px 11px; border: 0.5px solid var(--color-border-secondary); border-radius: 20px; font-size: 12px; font-weight: 500; cursor: pointer; background: var(--color-background-primary); color: var(--color-text-secondary); transition: all .1s; }
+    .smbtn.act-my { background: #185FA5; color: #fff; border-color: #185FA5; }
+    .smbtn.act-opp { background: #993C1D; color: #fff; border-color: #993C1D; }
+    .smbtn.act-neutral { background: var(--color-text-secondary); color: var(--color-background-primary); border-color: var(--color-text-secondary); }
+    .shot-legend { display: flex; gap: 10px; font-size: 11px; color: var(--color-text-secondary); align-items: center; flex-wrap: wrap; margin-top: 8px; }
+    .ldot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 3px; vertical-align: middle; }
+    .sstat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+    .sstat { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 6px 8px; text-align: center; }
+    .sstat-val { font-size: 15px; font-weight: 500; color: var(--color-text-primary); }
+    .sstat-lbl { font-size: 10px; color: var(--color-text-secondary); margin-top: 1px; }
+    /* ── JERSEY PICKER ── */
+    .jersey-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+    .jbtn { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--color-border-secondary); background: var(--color-background-primary); font-size: 11px; font-weight: 500; cursor: pointer; color: var(--color-text-secondary); transition: all .15s; display: flex; align-items: center; justify-content: center; }
+    .jbtn.sel-my { background: #185FA5; color: #fff; border-color: #185FA5; }
+    .jbtn.sel-opp { background: #993C1D; color: #fff; border-color: #993C1D; }
+    .chart-ctrl { background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 10px 12px; margin-bottom: 10px; }
+    /* ── VIEW BUTTONS ── */
+    .view-btn { padding: 6px 12px; border: 0.5px solid var(--color-border-secondary); border-radius: 20px; font-size: 12px; font-weight: 500; cursor: pointer; background: var(--color-background-primary); color: var(--color-text-secondary); }
+    .view-btn.active { background: var(--color-text-primary); color: var(--color-background-primary); border-color: var(--color-text-primary); }
+    /* ── HEAT MAP ── */
+    .hm-legend { display: flex; border-radius: var(--border-radius-md); overflow: hidden; height: 12px; }
+    .hm-seg { flex: 1; }
+    /* ── GAME LOG ── */
+    .game-log-item { padding: 8px 12px; border-bottom: 0.5px solid var(--color-border-tertiary); display: flex; justify-content: space-between; align-items: center; }
+    .game-log-item:last-child { border-bottom: none; }
+    /* ── UNDO TOAST ── */
+    .undo-toast { display: none; align-items: center; gap: 10px; background: var(--color-background-secondary); border: 0.5px solid var(--color-border-secondary); border-radius: var(--border-radius-md); padding: 8px 12px; margin-bottom: 10px; }
+    .undo-toast.show { display: flex; }
+    .undo-toast-txt { flex: 1; font-size: 12px; color: var(--color-text-secondary); }
+    /* ── INSTALL BANNER ── */
+    #install-banner { display: none; position: fixed; bottom: env(safe-area-inset-bottom, 0); left: 0; right: 0; background: #185FA5; color: #fff; padding: 12px 16px; font-size: 13px; z-index: 999; align-items: center; gap: 10px; }
+    #install-banner.show { display: flex; }
+    #install-banner button { background: #fff; color: #185FA5; border: none; padding: 6px 14px; border-radius: 20px; font-weight: 600; cursor: pointer; font-size: 13px; }
+    #install-banner .dismiss { background: transparent; color: rgba(255,255,255,0.7); }
+  </style>
+</head>
+<body>
+
+<!-- PWA Install Banner -->
+<div id="install-banner">
+  <span style="flex:1">📲 Add CourtStats to your home screen for the full app experience.</span>
+  <button id="install-btn">Install</button>
+  <button class="dismiss" id="dismiss-btn">✕</button>
+</div>
+
+<div class="app">
+  <div class="nav">
+    <button class="nav-btn active" onclick="showSection('live',this)">⏱ Live</button>
+    <button class="nav-btn" onclick="showSection('shots',this)">🎯 Chart</button>
+    <button class="nav-btn" onclick="showSection('roster',this)">👥 Roster</button>
+    <button class="nav-btn" onclick="showSection('log',this)">📅 Log</button>
+    <button class="nav-btn" onclick="showSection('stats',this)">📊 Season</button>
+  </div>
+
+  <!-- ═══ LIVE ═══ -->
+  <div class="section active" id="sec-live">
+    <div class="undo-toast" id="undo-bar">
+      <span style="font-size:16px">↩</span>
+      <span class="undo-toast-txt" id="undo-desc">—</span>
+      <button class="btn warn-btn" onclick="undoLast()" style="font-size:12px;padding:5px 12px">Undo</button>
+    </div>
+    <div class="card">
+      <div class="scoreboard">
+        <div class="team-score"><div class="team-name-lbl" id="my-name-disp">Your Team</div><div class="score-num" id="my-score">0</div></div>
+        <div class="vs">vs</div>
+        <div class="team-score"><div class="team-name-lbl" id="opp-name-disp">Opponent</div><div class="score-num" id="opp-score">0</div></div>
+      </div>
+      <div class="period-time">
+        <span class="period-badge" id="period-lbl">1st</span>
+        <span class="time-display" id="clock-display">10:00</span>
+        <button class="btn" id="clock-btn" onclick="toggleClock()" style="font-size:12px;padding:6px 12px">▶ Start</button>
+        <select id="period-sel" onchange="setPeriod(this.value)" style="font-size:12px;padding:6px 8px;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);background:var(--color-background-primary);color:var(--color-text-primary)">
+          <option value="1">1st</option><option value="2">2nd</option><option value="3">3rd</option><option value="4">4th</option><option value="OT">OT</option>
+        </select>
+      </div>
+      <div class="split">
+        <div class="to-block">
+          <div class="to-label" id="my-to-label">Your Team TOs</div>
+          <div class="to-dots" id="my-to-dots"></div>
+          <div style="font-size:11px;color:var(--color-text-tertiary)" id="my-to-remain"></div>
+          <button class="to-btn" id="my-to-btn" onclick="useTimeout('my')">Call timeout</button>
+          <button class="to-btn undo-to" onclick="undoTimeout('my')">↩ Undo</button>
+        </div>
+        <div class="to-block">
+          <div class="to-label" id="opp-to-label">Opponent TOs</div>
+          <div class="to-dots" id="opp-to-dots"></div>
+          <div style="font-size:11px;color:var(--color-text-tertiary)" id="opp-to-remain"></div>
+          <button class="to-btn" id="opp-to-btn" onclick="useTimeout('opp')">Log opponent TO</button>
+          <button class="to-btn undo-to" onclick="undoTimeout('opp')">↩ Undo</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="split" style="margin-bottom:10px">
+        <div><div class="label">Your player</div><select class="player-select" id="my-player-sel"><option value="">— select —</option></select></div>
+        <div><div class="label">Opponent player</div><select class="player-select" id="opp-player-sel"><option value="">— select —</option></select></div>
+      </div>
+      <div class="label" style="margin-bottom:6px">Your team</div>
+      <div class="action-grid" style="margin-bottom:10px">
+        <button class="action-btn my" onclick="logAction('my','2pt')">+2 FG</button>
+        <button class="action-btn my" onclick="logAction('my','3pt')">+3 FG</button>
+        <button class="action-btn my" onclick="logAction('my','1pt')">+1 FT</button>
+        <button class="action-btn my" onclick="logAction('my','miss2')">Miss 2</button>
+        <button class="action-btn my" onclick="logAction('my','miss3')">Miss 3</button>
+        <button class="action-btn my" onclick="logAction('my','missft')">Miss FT</button>
+        <button class="action-btn my" onclick="logAction('my','reb')">Rebound</button>
+        <button class="action-btn my" onclick="logAction('my','ast')">Assist</button>
+        <button class="action-btn my" onclick="logAction('my','stl')">Steal</button>
+        <button class="action-btn my" onclick="logAction('my','foul')">Foul</button>
+        <button class="action-btn my" onclick="logAction('my','blk')">Block</button>
+        <button class="action-btn my" onclick="logAction('my','to')">Turnover</button>
+      </div>
+      <div class="label" style="margin-bottom:6px">Opponent</div>
+      <div class="action-grid">
+        <button class="action-btn opp" onclick="logAction('opp','2pt')">+2 FG</button>
+        <button class="action-btn opp" onclick="logAction('opp','3pt')">+3 FG</button>
+        <button class="action-btn opp" onclick="logAction('opp','1pt')">+1 FT</button>
+        <button class="action-btn opp" onclick="logAction('opp','miss2')">Miss 2</button>
+        <button class="action-btn opp" onclick="logAction('opp','miss3')">Miss 3</button>
+        <button class="action-btn opp" onclick="logAction('opp','missft')">Miss FT</button>
+        <button class="action-btn opp" onclick="logAction('opp','reb')">Rebound</button>
+        <button class="action-btn opp" onclick="logAction('opp','ast')">Assist</button>
+        <button class="action-btn opp" onclick="logAction('opp','stl')">Steal</button>
+        <button class="action-btn opp" onclick="logAction('opp','foul')">Foul</button>
+        <button class="action-btn opp" onclick="logAction('opp','blk')">Block</button>
+        <button class="action-btn opp" onclick="logAction('opp','to')">Turnover</button>
+      </div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <h4 style="margin:0">Play-by-play</h4>
+        <button class="btn" onclick="getAISummary()" style="font-size:12px;padding:5px 10px">AI summary ↗</button>
+      </div>
+      <div class="feed" id="play-feed"><div class="feed-item"><span class="feed-time">—</span><span style="color:var(--color-text-tertiary)">Game not started.</span></div></div>
+    </div>
+    <div class="card">
+      <h4>Live box score</h4>
+      <div class="tab-bar" id="box-tabs">
+        <button class="tab active" onclick="showBox('my',this)">Your Team</button>
+        <button class="tab" onclick="showBox('opp',this)">Opponent</button>
+      </div>
+      <div class="table-wrap"><div id="box-table"></div></div>
+    </div>
+  </div>
+
+  <!-- ═══ SHOT CHART ═══ -->
+  <div class="section" id="sec-shots">
+    <div class="card">
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+        <button class="view-btn active" id="vbtn-live" onclick="setView('live',this)">🎯 Live</button>
+        <button class="view-btn" id="vbtn-heat" onclick="setView('heat',this)">🔥 Heat map</button>
+        <button class="view-btn" id="vbtn-player" onclick="setView('player',this)">👤 Per-player</button>
+        <button class="btn danger-btn" onclick="clearShots()" style="font-size:12px;padding:5px 10px;margin-left:auto">Clear all</button>
+      </div>
+      <div class="undo-toast" id="shot-undo-bar">
+        <span style="font-size:16px">↩</span>
+        <span class="undo-toast-txt" id="shot-undo-desc">—</span>
+        <button class="btn warn-btn" onclick="undoLastShot()" style="font-size:12px;padding:5px 12px">Undo</button>
+      </div>
+      <!-- LIVE CTRL -->
+      <div id="ctrl-live">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+          <button class="smbtn act-my" id="mode-my-made" onclick="setMode('my','made')">✓ Your made</button>
+          <button class="smbtn" id="mode-my-miss" onclick="setMode('my','miss')">✕ Your miss</button>
+          <button class="smbtn" id="mode-opp-made" onclick="setMode('opp','made')">✓ Opp made</button>
+          <button class="smbtn" id="mode-opp-miss" onclick="setMode('opp','miss')">✕ Opp miss</button>
+        </div>
+        <div class="label" style="margin-bottom:6px">Jersey <span id="sel-player-lbl" style="font-weight:400;color:var(--color-text-tertiary);text-transform:none;letter-spacing:0">— none</span></div>
+        <div class="chart-ctrl">
+          <div style="font-size:11px;color:var(--color-text-secondary);margin-bottom:6px" id="j-my-lbl">Your Team</div>
+          <div class="jersey-grid" id="jpicker-my"></div>
+          <div style="font-size:11px;color:var(--color-text-secondary);margin:8px 0 6px" id="j-opp-lbl">Opponent</div>
+          <div class="jersey-grid" id="jpicker-opp"></div>
+        </div>
+        <div class="tab-bar" style="margin-bottom:8px">
+          <button class="tab active" onclick="setFilter('all',this)">All</button>
+          <button class="tab" id="f-my-tab" onclick="setFilter('my',this)">Your Team</button>
+          <button class="tab" id="f-opp-tab" onclick="setFilter('opp',this)">Opponent</button>
+          <button class="tab" onclick="setFilter('made',this)">Made</button>
+          <button class="tab" onclick="setFilter('miss',this)">Missed</button>
+        </div>
+      </div>
+      <!-- HEAT CTRL -->
+      <div id="ctrl-heat" style="display:none">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:center">
+          <span style="font-size:12px;color:var(--color-text-secondary);font-weight:500">Team:</span>
+          <button class="smbtn act-my" id="hm-team-my" onclick="setHmTeam('my',this)">Your Team</button>
+          <button class="smbtn" id="hm-team-opp" onclick="setHmTeam('opp',this)">Opponent</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:center">
+          <span style="font-size:12px;color:var(--color-text-secondary);font-weight:500">Shots:</span>
+          <button class="smbtn act-neutral" id="hm-show-all" onclick="setHmShow('all',this)">All</button>
+          <button class="smbtn" id="hm-show-made" onclick="setHmShow('made',this)">Made</button>
+          <button class="smbtn" id="hm-show-miss" onclick="setHmShow('miss',this)">Missed</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center">
+          <span style="font-size:12px;color:var(--color-text-secondary);font-weight:500">Player:</span>
+          <button class="smbtn act-neutral" id="hm-player-all" onclick="setHmPlayer(null,this)">All</button>
+          <div class="jersey-grid" id="hm-jersey-grid" style="display:inline-flex"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--color-text-tertiary);margin-bottom:3px"><span>Cold (0%)</span><span>Hot (100%)</span></div>
+        <div class="hm-legend" id="hm-legend"></div>
+      </div>
+      <!-- PER-PLAYER CTRL -->
+      <div id="ctrl-player" style="display:none">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:center">
+          <span style="font-size:12px;color:var(--color-text-secondary);font-weight:500">Team:</span>
+          <button class="smbtn act-my" id="pp-team-my" onclick="setPpTeam('my',this)">Your Team</button>
+          <button class="smbtn" id="pp-team-opp" onclick="setPpTeam('opp',this)">Opponent</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:center">
+          <span style="font-size:12px;color:var(--color-text-secondary);font-weight:500">Display:</span>
+          <button class="smbtn act-neutral" id="pp-disp-dots" onclick="setPpDisp('dots',this)">Shot dots</button>
+          <button class="smbtn" id="pp-disp-heat" onclick="setPpDisp('heat',this)">Heat map</button>
+        </div>
+        <div style="font-size:12px;color:var(--color-text-secondary);margin-bottom:6px">Select a player:</div>
+        <div class="jersey-grid" id="pp-jersey-grid" style="margin-bottom:8px"></div>
+        <div id="pp-player-info" style="font-size:13px;color:var(--color-text-secondary);min-height:18px"></div>
+      </div>
+      <div class="court-wrap" id="court-wrap" style="margin-top:10px">
+        <canvas id="shot-canvas"></canvas>
+      </div>
+      <div id="live-legend" class="shot-legend">
+        <span><span class="ldot" style="background:#1D9E75;border:2px solid #0F6E56"></span>Your made</span>
+        <span><span class="ldot" style="background:transparent;border:2px solid #1D9E75"></span>Your miss</span>
+        <span><span class="ldot" style="background:#D85A30;border:2px solid #993C1D"></span>Opp made</span>
+        <span><span class="ldot" style="background:transparent;border:2px solid #D85A30"></span>Opp miss</span>
+        <span><span class="ldot" style="background:#185FA5;border:2px solid #0C447C"></span>3PT</span>
+      </div>
+      <div class="sstat-grid" id="shot-stats-row"></div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <h4 style="margin:0">Shot log</h4>
+        <span class="badge" id="shot-count-badge">0 shots</span>
+      </div>
+      <div id="shot-log-list" style="max-height:200px;overflow-y:auto"></div>
+    </div>
+  </div>
+
+  <!-- ═══ ROSTER ═══ -->
+  <div class="section" id="sec-roster">
+    <div class="card">
+      <h3>Team settings</h3>
+      <div class="input-row">
+        <input type="text" id="my-team-name-input" placeholder="Your team name"/>
+        <input type="text" id="opp-team-name-input" placeholder="Opponent name"/>
+        <button class="btn primary" onclick="saveTeamNames()">Save</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Add player</h3>
+      <div class="input-row">
+        <input type="text" id="new-name" placeholder="Player name"/>
+        <input type="text" id="new-num" placeholder="#" style="max-width:60px"/>
+        <select id="new-team"><option value="my">Your Team</option><option value="opp">Opponent</option></select>
+        <select id="new-pos"><option value="PG">PG</option><option value="SG">SG</option><option value="SF">SF</option><option value="PF">PF</option><option value="C">C</option></select>
+        <button class="btn primary" onclick="addPlayer()">Add</button>
+      </div>
+    </div>
+    <div class="split">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h4 style="margin:0" id="my-roster-heading">Your Team</h4><span class="badge" id="my-count">0</span></div>
+        <div id="my-roster-list"></div>
+      </div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h4 style="margin:0" id="opp-roster-heading">Opponent</h4><span class="badge" id="opp-count">0</span></div>
+        <div id="opp-roster-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ GAME LOG ═══ -->
+  <div class="section" id="sec-log">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <h3 style="margin:0">Game history</h3>
+        <button class="btn primary" onclick="saveGame()">Save game</button>
+      </div>
+      <div id="game-log-list"><p style="font-size:13px;color:var(--color-text-tertiary);padding:8px 0">No games saved yet.</p></div>
+    </div>
+  </div>
+
+  <!-- ═══ SEASON ═══ -->
+  <div class="section" id="sec-stats">
+    <div class="metric-grid">
+      <div class="metric"><div class="metric-val" id="s-gp">0</div><div class="metric-lbl">GP</div></div>
+      <div class="metric"><div class="metric-val" id="s-wins">0</div><div class="metric-lbl">Wins</div></div>
+      <div class="metric"><div class="metric-val" id="s-ppg">—</div><div class="metric-lbl">PPG</div></div>
+      <div class="metric"><div class="metric-val" id="s-opp">—</div><div class="metric-lbl">Opp PPG</div></div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="margin:0">Player leaders</h3>
+        <select id="stat-sel" onchange="renderLeaders()" style="font-size:12px;padding:5px 8px;border:0.5px solid var(--color-border-secondary);border-radius:var(--border-radius-md);background:var(--color-background-primary);color:var(--color-text-primary)">
+          <option value="pts">Points</option><option value="reb">Rebounds</option><option value="ast">Assists</option><option value="stl">Steals</option><option value="blk">Blocks</option>
+        </select>
+      </div>
+      <div id="leaders-list"><p style="font-size:13px;color:var(--color-text-tertiary)">No stats recorded yet.</p></div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="margin:0">AI scout report</h3>
+        <button class="btn" onclick="getScoutReport()" style="font-size:12px;padding:5px 10px">Generate ↗</button>
+      </div>
+      <div class="ai-box" id="scout-box">Click "Generate" for an AI scouting report.</div>
+    </div>
+  </div>
+</div><!-- /app -->
+
+<script>
+// ── CONSTANTS & STATE ────────────────────────────────────────
+const MAX_TO=5;
+let shots=[],shotMode={team:'my',result:'made'},chartFilter='all',chartView='live';
+let hmTeam='my',hmShow='all',hmPlayerName=null;
+let ppTeam='my',ppPlayerIdx=null,ppDisp='dots';
+let selJerseyTeam=null,selJerseyIdx=null;
+let canvas,ctx,CW,CH;
+let actionHistory=[];
+let _id=0;
+function nid(){return++_id;}
+
+// ── UNDO SYSTEM ──────────────────────────────────────────────
+function pushHist(e){actionHistory.push(e);showUB(e.description);}
+function showUB(d){document.getElementById('undo-desc').textContent=d;document.getElementById('undo-bar').classList.add('show');}
+function hideUB(){document.getElementById('undo-bar').classList.remove('show');}
+function showSUB(d){document.getElementById('shot-undo-desc').textContent=d;document.getElementById('shot-undo-bar').classList.add('show');}
+function hideSUB(){document.getElementById('shot-undo-bar').classList.remove('show');}
+function undoLast(){
+  if(!actionHistory.length)return;
+  const e=actionHistory.pop();applyUndo(e);
+  if(actionHistory.length)showUB(actionHistory[actionHistory.length-1].description);else hideUB();
+}
+function undoLastShot(){
+  const idx=actionHistory.map(e=>e.type).lastIndexOf('shot');
+  if(idx===-1){hideSUB();return;}
+  const e=actionHistory.splice(idx,1)[0];applyUndo(e);
+  const ni=actionHistory.map(e=>e.type).lastIndexOf('shot');
+  if(ni!==-1)showSUB(actionHistory[ni].description);else hideSUB();
+  if(actionHistory.length)showUB(actionHistory[actionHistory.length-1].description);else hideUB();
+}
+function applyUndo(e){
+  if(e.type==='action'){
+    ST[e.team==='my'?'myScore':'oppScore']-=e.sd;
+    document.getElementById('my-score').textContent=ST.myScore;
+    document.getElementById('opp-score').textContent=ST.oppScore;
+    if(e.pi!=null){const p=ST.players[e.team][e.pi];if(p)Object.entries(e.dd).forEach(([k,v])=>{p.stats[k]-=v;});}
+    const i=ST.plays.findIndex(p=>p._id===e.pid);if(i!==-1)ST.plays.splice(i,1);
+    renderFeed();renderBoxScore();renderShotStats();
+  }else if(e.type==='shot'){
+    const si=shots.findIndex(s=>s._id===e.sid);if(si!==-1)shots.splice(si,1);
+    if(e.pi!=null){const p=ST.players[e.team][e.pi];if(p)Object.entries(e.dd).forEach(([k,v])=>{p.stats[k]-=v;});}
+    ST[e.team==='my'?'myScore':'oppScore']-=e.sd;
+    document.getElementById('my-score').textContent=ST.myScore;
+    document.getElementById('opp-score').textContent=ST.oppScore;
+    const i=ST.plays.findIndex(p=>p._id===e.pid);if(i!==-1)ST.plays.splice(i,1);
+    renderFeed();renderBoxScore();renderChart();renderShotLog();renderShotStats();
+  }
+}
+
+// ── GAME STATE ───────────────────────────────────────────────
+let ST={
+  myScore:0,oppScore:0,period:'1st',clockSecs:600,clockRunning:false,clockInterval:null,
+  plays:[],timeouts:{my:0,opp:0},myTeamName:'Your Team',oppTeamName:'Opponent',
+  players:{
+    my:[
+      {name:'Jordan Carter',num:'3',pos:'PG',stats:mkS()},
+      {name:'Marcus Webb',num:'11',pos:'SG',stats:mkS()},
+      {name:'Devon Hall',num:'23',pos:'SF',stats:mkS()},
+      {name:'Tyler Brooks',num:'34',pos:'PF',stats:mkS()},
+      {name:'Chris Monroe',num:'55',pos:'C',stats:mkS()},
+    ],
+    opp:[
+      {name:'Alex Reyes',num:'5',pos:'PG',stats:mkS()},
+      {name:'Zion Powell',num:'14',pos:'SG',stats:mkS()},
+      {name:'Malik Stone',num:'21',pos:'SF',stats:mkS()},
+      {name:'Dante Cruz',num:'32',pos:'PF',stats:mkS()},
+      {name:'Noah Grant',num:'50',pos:'C',stats:mkS()},
+    ]
+  },
+  games:[],activeBoxTeam:'my'
+};
+function mkS(){return{pts:0,reb:0,ast:0,stl:0,blk:0,to:0,fg2m:0,fg2a:0,fg3m:0,fg3a:0,ftm:0,fta:0,missft:0,fouls:0};}
+function tl(t){return t==='my'?ST.myTeamName:ST.oppTeamName;}
+
+// ── COURT GEOMETRY ───────────────────────────────────────────
+function geo(){
+  const M=14,sc=CW/500;
+  const rimX=M+Math.round(38*sc),rimY=CH/2;
+  const paintW=Math.round(160*sc),paintH=Math.round(190*sc);
+  const r3=Math.round(237*sc),cornerY=Math.round(140*sc),rimR=Math.round(9*sc);
+  const cornerGap=Math.round(28*sc),cornerLineStartX=M+cornerGap;
+  const horizAtCorner=Math.sqrt(Math.max(0,r3*r3-cornerY*cornerY));
+  const arcMeetX=rimX+horizAtCorner;
+  return{M,sc,rimX,rimY,paintW,paintH,r3,cornerY,rimR,cornerGap,cornerLineStartX,arcMeetX};
+}
+function drawHalfCourt(){
+  if(!ctx)return;
+  const{M,sc,rimX,rimY,paintW,paintH,r3,cornerY,rimR,cornerLineStartX,arcMeetX}=geo();
+  const isDark=window.matchMedia('(prefers-color-scheme:dark)').matches;
+  const floor=isDark?'#1c1a14':'#f0ddb0',lc=isDark?'rgba(255,255,255,0.42)':'rgba(70,45,8,0.65)',pc=isDark?'rgba(24,95,165,0.20)':'rgba(24,95,165,0.13)';
+  ctx.fillStyle=floor;ctx.fillRect(0,0,CW,CH);
+  ctx.strokeStyle=isDark?'rgba(255,255,255,0.03)':'rgba(160,100,30,0.15)';ctx.lineWidth=1;
+  for(let y=0;y<CH;y+=16){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(CW,y);ctx.stroke();}
+  ctx.strokeStyle=lc;ctx.lineWidth=1.5;ctx.strokeRect(M,M,CW-M*2,CH-M*2);
+  ctx.beginPath();ctx.moveTo(CW-M,M);ctx.lineTo(CW-M,CH-M);ctx.stroke();
+  ctx.beginPath();ctx.arc(CW-M,rimY,Math.round(CH*0.18),Math.PI*0.5,Math.PI*1.5,false);ctx.stroke();
+  ctx.fillStyle=pc;ctx.fillRect(M,rimY-paintH/2,paintW,paintH);
+  ctx.strokeStyle=lc;ctx.strokeRect(M,rimY-paintH/2,paintW,paintH);
+  ctx.beginPath();ctx.arc(M+paintW,rimY,paintH/2,0,Math.PI*2);ctx.stroke();
+  ctx.beginPath();ctx.arc(rimX,rimY,Math.round(24*sc),Math.PI*1.5,Math.PI*0.5,false);ctx.stroke();
+  ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(M+Math.round(6*sc),rimY-Math.round(26*sc));ctx.lineTo(M+Math.round(6*sc),rimY+Math.round(26*sc));ctx.stroke();ctx.lineWidth=1.5;
+  ctx.beginPath();ctx.arc(rimX,rimY,rimR,0,Math.PI*2);ctx.strokeStyle='#E24B4A';ctx.lineWidth=2.5;ctx.stroke();
+  const startAng=Math.asin(Math.min(cornerY/r3,0.9999));
+  ctx.strokeStyle=lc;ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(cornerLineStartX,rimY-cornerY);ctx.lineTo(arcMeetX,rimY-cornerY);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cornerLineStartX,rimY+cornerY);ctx.lineTo(arcMeetX,rimY+cornerY);ctx.stroke();
+  ctx.beginPath();ctx.arc(rimX,rimY,r3,-startAng,startAng,false);ctx.stroke();ctx.lineWidth=1.5;
+}
+function is3(cx,cy){const{rimX,rimY,r3,cornerY,M}=geo();if(Math.abs(cy-rimY)>=cornerY)return cx>=M;return Math.hypot(cx-rimX,cy-rimY)>r3;}
+function shotCol(s){if(s.is3)return{fill:s.result==='made'?'#185FA5':'transparent',stroke:'#185FA5'};if(s.team==='my')return{fill:s.result==='made'?'#1D9E75':'transparent',stroke:'#1D9E75'};return{fill:s.result==='made'?'#D85A30':'transparent',stroke:'#D85A30'};}
+function drawDot(s){
+  const c=shotCol(s);
+  ctx.beginPath();ctx.arc(s.x,s.y,7,0,Math.PI*2);ctx.fillStyle=c.fill;ctx.fill();ctx.strokeStyle=c.stroke;ctx.lineWidth=2;ctx.stroke();
+  if(s.result==='made'){ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(s.x-3,s.y);ctx.lineTo(s.x-1,s.y+2.5);ctx.lineTo(s.x+3.5,s.y-2.5);ctx.stroke();}
+  else{ctx.strokeStyle=c.stroke;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(s.x-3,s.y-3);ctx.lineTo(s.x+3,s.y+3);ctx.stroke();ctx.beginPath();ctx.moveTo(s.x+3,s.y-3);ctx.lineTo(s.x-3,s.y+3);ctx.stroke();}
+  if(s.player&&s.player!=='Team'){const num=s.player.split(' ')[0].replace('#','');ctx.fillStyle=c.stroke;ctx.font='bold 9px sans-serif';ctx.textAlign='center';ctx.fillText('#'+num,s.x,s.y-10);}
+}
+function buildZones(){
+  const{M,sc,rimX,rimY,paintW,paintH,r3,cornerY,cornerLineStartX,arcMeetX}=geo();const ra=Math.round(24*sc);
+  return[
+    {x:M,y:rimY-ra,w:rimX-M+ra,h:ra*2},
+    {x:rimX+ra,y:rimY-paintH/2,w:paintW-(rimX-M)-ra,h:paintH/2-ra},
+    {x:rimX+ra,y:rimY+ra,w:paintW-(rimX-M)-ra,h:paintH/2-ra},
+    {x:M+paintW,y:rimY-cornerY,w:arcMeetX-M-paintW,h:cornerY-paintH/2},
+    {x:M+paintW,y:rimY-paintH/2,w:arcMeetX-M-paintW,h:paintH},
+    {x:M+paintW,y:rimY+paintH/2,w:arcMeetX-M-paintW,h:cornerY-paintH/2},
+    {x:M,y:M,w:cornerLineStartX-M,h:rimY-cornerY-M},
+    {x:M,y:rimY+cornerY,w:cornerLineStartX-M,h:CH-M-(rimY+cornerY)},
+    {x:cornerLineStartX,y:M,w:arcMeetX-cornerLineStartX,h:rimY-cornerY-M},
+    {x:cornerLineStartX,y:rimY+cornerY,w:arcMeetX-cornerLineStartX,h:CH-M-(rimY+cornerY)},
+    {x:arcMeetX,y:M,w:(CW-M-arcMeetX)*0.55,h:(CH/2-M)*0.65},
+    {x:arcMeetX,y:rimY-Math.round(88*sc),w:(CW-M-arcMeetX)*0.55,h:Math.round(176*sc)},
+    {x:arcMeetX,y:rimY+Math.round(88*sc),w:(CW-M-arcMeetX)*0.55,h:(CH/2-M)*0.65},
+  ];
+}
+function zoneCol(pm,alpha){const r=pm<0.5?220:Math.round(220*(1-pm)*2),g=pm>0.5?160:Math.round(160*pm*2);return`rgba(${r},${g},30,${alpha})`;}
+function drawHeatMapForShots(filtered){
+  drawHalfCourt();
+  const zones=buildZones(),counts=zones.map(z=>({...z,count:0,made:0}));
+  filtered.forEach(s=>{counts.forEach(z=>{if(s.x>=z.x&&s.x<z.x+z.w&&s.y>=z.y&&s.y<z.y+z.h){z.count++;if(s.result==='made')z.made++;}});});
+  const maxC=Math.max(1,...counts.map(z=>z.count));
+  const isDark=window.matchMedia('(prefers-color-scheme:dark)').matches;
+  counts.forEach(z=>{
+    if(!z.count)return;const pm=z.made/z.count;
+    ctx.fillStyle=zoneCol(pm,0.15+(z.count/maxC)*0.55);ctx.fillRect(z.x,z.y,z.w,z.h);
+    const cx=z.x+z.w/2,cy=z.y+z.h/2;
+    ctx.fillStyle=isDark?'rgba(255,255,255,0.9)':'rgba(0,0,0,0.78)';
+    ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(z.count,cx,cy);
+    ctx.font='10px sans-serif';ctx.fillText(Math.round(pm*100)+'%',cx,cy+12);
+  });
+  const lg=document.getElementById('hm-legend');
+  if(lg){lg.innerHTML='';['#DC2626','#EA580C','#D97706','#84CC16','#16A34A'].forEach(c=>{const d=document.createElement('div');d.className='hm-seg';d.style.background=c;lg.appendChild(d);});}
+}
+function renderChart(){if(!ctx)return;if(chartView==='heat')drawHeatChart();else if(chartView==='player')drawPlayerChart();else drawLiveChart();}
+function drawLiveChart(){
+  drawHalfCourt();
+  shots.forEach(s=>{
+    if(chartFilter==='my'&&s.team!=='my')return;if(chartFilter==='opp'&&s.team!=='opp')return;
+    if(chartFilter==='made'&&s.result!=='made')return;if(chartFilter==='miss'&&s.result!=='miss')return;
+    drawDot(s);
+  });
+}
+function drawHeatChart(){let f=shots.filter(s=>s.team===hmTeam);if(hmShow!=='all')f=f.filter(s=>s.result===hmShow);if(hmPlayerName)f=f.filter(s=>s.player===hmPlayerName);drawHeatMapForShots(f);}
+function drawPlayerChart(){
+  if(ppPlayerIdx===null){drawHalfCourt();return;}
+  const p=ST.players[ppTeam][ppPlayerIdx];if(!p){drawHalfCourt();return;}
+  const pname='#'+p.num+' '+p.name;
+  const pShots=shots.filter(s=>s.team===ppTeam&&s.player===pname);
+  if(ppDisp==='heat')drawHeatMapForShots(pShots);else{drawHalfCourt();pShots.forEach(s=>drawDot(s));}
+  const made=pShots.filter(s=>s.result==='made').length,tot=pShots.length;
+  const m3=pShots.filter(s=>s.is3&&s.result==='made').length,t3=pShots.filter(s=>s.is3).length;
+  const el=document.getElementById('pp-player-info');
+  if(!tot){el.textContent=pname+' — no shots yet.';return;}
+  el.innerHTML=`<b>${pname}</b> — ${made}/${tot} FG (${Math.round(made/tot*100)}%) · ${m3}/${t3} 3PT (${t3>0?Math.round(m3/t3*100):0}%) · ${p.stats.pts}pts`;
+}
+function initCanvas(){
+  canvas=document.getElementById('shot-canvas');if(!canvas)return;
+  CW=canvas.offsetWidth||640;CH=Math.round(CW*0.58);canvas.width=CW;canvas.height=CH;
+  ctx=canvas.getContext('2d');renderChart();
+  canvas.addEventListener('click',onCourtClick);
+  canvas.addEventListener('touchend',onCourtTouch,{passive:false});
+}
+function onCourtTouch(e){e.preventDefault();const t=e.changedTouches[0];const me=new MouseEvent('click',{clientX:t.clientX,clientY:t.clientY});onCourtClick(me);}
+function onCourtClick(e){
+  if(chartView!=='live')return;
+  const rect=canvas.getBoundingClientRect();const sx=CW/rect.width,sy=CH/rect.height;
+  const cx=(e.clientX-rect.left)*sx,cy=(e.clientY-rect.top)*sy;
+  const{M}=geo();if(cx<M||cx>CW-M||cy<M||cy>CH-M)return;
+  const is3flag=is3(cx,cy);
+  const pTeam=selJerseyTeam||shotMode.team;
+  let pIdx=selJerseyIdx;
+  if(pIdx===null){const v=document.getElementById(shotMode.team+'-player-sel').value;if(v!=='')pIdx=parseInt(v);}
+  const player=pIdx!==null?ST.players[pTeam][pIdx]:null;
+  const pname=player?('#'+player.num+' '+player.name):'Team';
+  const dd={};let sd=0;
+  if(shotMode.result==='made'){sd=is3flag?3:2;if(player){dd.pts=sd;if(is3flag){dd.fg3m=1;dd.fg3a=1;}else{dd.fg2m=1;dd.fg2a=1;}}}
+  else{if(player){if(is3flag)dd.fg3a=1;else dd.fg2a=1;}}
+  const sid=nid(),pid=nid();
+  const shot={_id:sid,x:cx,y:cy,team:shotMode.team,result:shotMode.result,is3:is3flag,period:ST.period,time:clockStr(),player:pname,pIdx};
+  shots.push(shot);
+  ST[shotMode.team==='my'?'myScore':'oppScore']+=sd;
+  if(player)Object.entries(dd).forEach(([k,v])=>{player.stats[k]+=v;});
+  document.getElementById('my-score').textContent=ST.myScore;document.getElementById('opp-score').textContent=ST.oppScore;
+  const action=shotMode.result==='made'?(is3flag?'3pt':'2pt'):(is3flag?'miss3':'miss2');
+  const play={_id:pid,time:clockStr(),period:ST.period,team:shotMode.team,player:pname,action};
+  ST.plays.unshift(play);renderFeed();renderBoxScore();
+  const desc=`${tl(shotMode.team)} — ${pname} ${AL[action]} (chart)`;
+  pushHist({type:'shot',description:desc,sid,pid,team:shotMode.team,pi:pIdx,dd,sd});
+  showSUB(desc);
+  renderChart();animShot(cx,cy,shotMode.team,shotMode.result);renderShotLog();renderShotStats();
+}
+function animShot(x,y,team,result){
+  let r=8,step=0;const c=result==='made'?(team==='my'?'#1D9E75':'#D85A30'):'#888';
+  function fr(){renderChart();r+=3;step++;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.strokeStyle=c;ctx.globalAlpha=Math.max(0,1-step/9);ctx.lineWidth=2;ctx.stroke();ctx.globalAlpha=1;if(step<9)requestAnimationFrame(fr);else renderChart();}
+  requestAnimationFrame(fr);
+}
+function setView(v,btn){
+  chartView=v;document.querySelectorAll('.view-btn').forEach(b=>b.classList.remove('active'));btn.classList.add('active');
+  document.getElementById('ctrl-live').style.display=v==='live'?'':'none';
+  document.getElementById('ctrl-heat').style.display=v==='heat'?'':'none';
+  document.getElementById('ctrl-player').style.display=v==='player'?'':'none';
+  document.getElementById('live-legend').style.display=v==='live'?'':'none';
+  if(v==='heat')renderHmJG();
+  if(v==='player'){renderPpGrid();document.getElementById('pp-player-info').textContent='';}
+  renderChart();
+}
+function setFilter(f,btn){chartFilter=f;document.querySelectorAll('#ctrl-live .tab').forEach(t=>t.classList.remove('active'));if(btn)btn.classList.add('active');renderChart();}
+function setMode(team,result){
+  shotMode={team,result};document.querySelectorAll('#ctrl-live .smbtn').forEach(b=>b.classList.remove('act-my','act-opp'));
+  const b=document.getElementById('mode-'+team+'-'+result);if(b)b.classList.add(team==='my'?'act-my':'act-opp');
+  if(selJerseyTeam!==null&&selJerseyTeam!==team){selJerseyTeam=null;selJerseyIdx=null;renderJP();}
+}
+function setHmTeam(t,btn){hmTeam=t;hmPlayerName=null;document.querySelectorAll('[id^="hm-team-"]').forEach(b=>b.classList.remove('act-my','act-opp'));btn.classList.add(t==='my'?'act-my':'act-opp');renderHmJG();renderChart();}
+function setHmShow(v,btn){hmShow=v;document.querySelectorAll('[id^="hm-show-"]').forEach(b=>b.classList.remove('act-my','act-opp','act-neutral'));btn.classList.add('act-neutral');renderChart();}
+function setHmPlayer(name,btn){
+  hmPlayerName=name;document.querySelectorAll('#hm-jersey-grid .jbtn').forEach(b=>b.classList.remove('sel-my','sel-opp'));
+  document.getElementById('hm-player-all').classList.remove('act-neutral');
+  if(!name)document.getElementById('hm-player-all').classList.add('act-neutral');
+  else if(btn)btn.classList.add(hmTeam==='my'?'sel-my':'sel-opp');renderChart();
+}
+function renderHmJG(){const el=document.getElementById('hm-jersey-grid');el.innerHTML=ST.players[hmTeam].map(p=>{const pn='#'+p.num+' '+p.name;const isA=hmPlayerName===pn;return`<button class="jbtn ${isA?(hmTeam==='my'?'sel-my':'sel-opp'):''}" onclick="setHmPlayer('${pn}',this)">${p.num}</button>`;}).join('');}
+function setPpTeam(t,btn){ppTeam=t;ppPlayerIdx=null;document.querySelectorAll('[id^="pp-team-"]').forEach(b=>b.classList.remove('act-my','act-opp'));btn.classList.add(t==='my'?'act-my':'act-opp');renderPpGrid();renderChart();}
+function setPpDisp(d,btn){ppDisp=d;document.querySelectorAll('[id^="pp-disp-"]').forEach(b=>b.classList.remove('act-my','act-opp','act-neutral'));btn.classList.add('act-neutral');renderChart();}
+function selectPpPlayer(i){ppPlayerIdx=(ppPlayerIdx===i)?null:i;renderPpGrid();renderChart();}
+function renderPpGrid(){
+  const el=document.getElementById('pp-jersey-grid');
+  el.innerHTML=ST.players[ppTeam].map((p,i)=>`<button class="jbtn ${ppPlayerIdx===i?(ppTeam==='my'?'sel-my':'sel-opp'):''}" onclick="selectPpPlayer(${i})">${p.num}</button>`).join('');
+  if(!ST.players[ppTeam].length)el.innerHTML='<span style="font-size:12px;color:var(--color-text-tertiary)">No players.</span>';
+  if(ppPlayerIdx===null)document.getElementById('pp-player-info').textContent='';
+}
+function renderJP(){
+  ['my','opp'].forEach(t=>{
+    const el=document.getElementById('jpicker-'+t);
+    el.innerHTML=ST.players[t].map((p,i)=>`<button class="jbtn ${selJerseyTeam===t&&selJerseyIdx===i?(t==='my'?'sel-my':'sel-opp'):''}" title="${p.name}" onclick="selJersey('${t}',${i})">${p.num}</button>`).join('');
+    if(!ST.players[t].length)el.innerHTML='<span style="font-size:12px;color:var(--color-text-tertiary)">No players.</span>';
+  });
+  const lbl=document.getElementById('sel-player-lbl');
+  if(selJerseyTeam!==null&&selJerseyIdx!==null){const p=ST.players[selJerseyTeam][selJerseyIdx];lbl.textContent=p?'— #'+p.num+' '+p.name:'— none';}else lbl.textContent='— none';
+}
+function selJersey(team,idx){
+  if(selJerseyTeam===team&&selJerseyIdx===idx){selJerseyTeam=null;selJerseyIdx=null;}
+  else{selJerseyTeam=team;selJerseyIdx=idx;shotMode.team=team;document.querySelectorAll('#ctrl-live .smbtn').forEach(b=>b.classList.remove('act-my','act-opp'));const mb=document.getElementById('mode-'+team+'-'+shotMode.result);if(mb)mb.classList.add(team==='my'?'act-my':'act-opp');}
+  renderJP();
+}
+function renderShotStats(){
+  const myM=shots.filter(s=>s.team==='my'&&s.result==='made').length,myT=shots.filter(s=>s.team==='my').length;
+  const opM=shots.filter(s=>s.team==='opp'&&s.result==='made').length,opT=shots.filter(s=>s.team==='opp').length;
+  const m3M=shots.filter(s=>s.team==='my'&&s.is3&&s.result==='made').length,m3T=shots.filter(s=>s.team==='my'&&s.is3).length;
+  const myFtM=ST.players.my.reduce((a,p)=>a+p.stats.ftm,0),myFtMiss=ST.players.my.reduce((a,p)=>a+p.stats.missft,0);
+  document.getElementById('shot-stats-row').innerHTML=
+    `<div class="sstat"><div class="sstat-val">${myM}/${myT}</div><div class="sstat-lbl">FG (${myT>0?Math.round(myM/myT*100):0}%)</div></div>
+     <div class="sstat"><div class="sstat-val">${m3M}/${m3T}</div><div class="sstat-lbl">3PT (${m3T>0?Math.round(m3M/m3T*100):0}%)</div></div>
+     <div class="sstat"><div class="sstat-val">${myFtM}/${myFtM+myFtMiss}</div><div class="sstat-lbl">FT (${(myFtM+myFtMiss)>0?Math.round(myFtM/(myFtM+myFtMiss)*100):0}%)</div></div>
+     <div class="sstat"><div class="sstat-val">${opM}/${opT}</div><div class="sstat-lbl">Opp FG (${opT>0?Math.round(opM/opT*100):0}%)</div></div>`;
+  document.getElementById('shot-count-badge').textContent=shots.length+' shot'+(shots.length!==1?'s':'');
+}
+function renderShotLog(){
+  const el=document.getElementById('shot-log-list');
+  if(!shots.length){el.innerHTML='<p style="font-size:13px;color:var(--color-text-tertiary)">No shots plotted yet.</p>';return;}
+  el.innerHTML=[...shots].reverse().map(s=>{
+    const zone=s.is3?'3-pointer':'2-pointer';
+    const res=s.result==='made'?'<span style="color:#1D9E75;font-weight:500">Made</span>':'<span style="color:#D85A30;font-weight:500">Miss</span>';
+    return`<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:0.5px solid var(--color-border-tertiary);font-size:12px"><span><b>${tl(s.team)}</b> — ${s.player} · ${zone}</span><span style="display:flex;gap:8px;align-items:center">${res}<span style="color:var(--color-text-tertiary)">${s.period} ${s.time}</span></span></div>`;
+  }).join('');
+}
+function clearShots(){shots=[];actionHistory=actionHistory.filter(e=>e.type!=='shot');renderChart();renderShotLog();renderShotStats();hideSUB();}
+
+// ── CLOCK ────────────────────────────────────────────────────
+function clockStr(){const m=Math.floor(ST.clockSecs/60),s=ST.clockSecs%60;return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');}
+function toggleClock(){
+  if(ST.clockRunning){clearInterval(ST.clockInterval);ST.clockRunning=false;document.getElementById('clock-btn').textContent='▶ Start';}
+  else{ST.clockRunning=true;document.getElementById('clock-btn').textContent='⏸ Pause';ST.clockInterval=setInterval(()=>{if(ST.clockSecs>0){ST.clockSecs--;document.getElementById('clock-display').textContent=clockStr();}else{clearInterval(ST.clockInterval);ST.clockRunning=false;document.getElementById('clock-btn').textContent='▶ Start';}},1000);}
+}
+function setPeriod(v){
+  ST.period=v==='OT'?'OT':['1st','2nd','3rd','4th'][parseInt(v)-1];ST.clockSecs=v==='OT'?300:600;
+  if(ST.clockRunning)toggleClock();document.getElementById('clock-display').textContent=clockStr();document.getElementById('period-lbl').textContent=ST.period;
+  ST.timeouts={my:0,opp:0};renderTimeouts();
+}
+
+// ── TIMEOUTS ─────────────────────────────────────────────────
+function renderTimeouts(){
+  ['my','opp'].forEach(t=>{
+    const used=ST.timeouts[t],rem=MAX_TO-used;
+    document.getElementById(t+'-to-dots').innerHTML=Array.from({length:MAX_TO},(_,i)=>`<div class="to-dot${i<used?' used':''}"></div>`).join('');
+    document.getElementById(t+'-to-remain').textContent=rem+' remaining';
+    document.getElementById(t+'-to-btn').disabled=rem===0;
+    document.getElementById(t+'-to-label').textContent=tl(t)+' TOs';
+  });
+}
+function useTimeout(t){
+  if(ST.timeouts[t]>=MAX_TO)return;ST.timeouts[t]++;const pid=nid();
+  ST.plays.unshift({_id:pid,time:clockStr(),period:ST.period,team:t,player:'—',action:'timeout'});
+  renderTimeouts();renderFeed();
+  pushHist({type:'action',description:`${tl(t)} called timeout`,team:t,pi:null,sd:0,dd:{},pid});
+}
+function undoTimeout(t){if(!ST.timeouts[t])return;ST.timeouts[t]--;const i=ST.plays.findIndex(p=>p.team===t&&p.action==='timeout');if(i!==-1)ST.plays.splice(i,1);renderTimeouts();renderFeed();}
+
+// ── TEAM NAMES ───────────────────────────────────────────────
+function saveTeamNames(){
+  const mn=document.getElementById('my-team-name-input').value.trim(),on=document.getElementById('opp-team-name-input').value.trim();
+  if(mn)ST.myTeamName=mn;if(on)ST.oppTeamName=on;
+  document.getElementById('my-name-disp').textContent=ST.myTeamName;document.getElementById('opp-name-disp').textContent=ST.oppTeamName;
+  document.getElementById('my-roster-heading').textContent=ST.myTeamName;document.getElementById('opp-roster-heading').textContent=ST.oppTeamName;
+  document.querySelectorAll('#box-tabs .tab')[0].textContent=ST.myTeamName;document.querySelectorAll('#box-tabs .tab')[1].textContent=ST.oppTeamName;
+  document.getElementById('new-team').options[0].text=ST.myTeamName;document.getElementById('new-team').options[1].text=ST.oppTeamName;
+  document.getElementById('f-my-tab').textContent=ST.myTeamName;document.getElementById('f-opp-tab').textContent=ST.oppTeamName;
+  document.getElementById('j-my-lbl').textContent=ST.myTeamName;document.getElementById('j-opp-lbl').textContent=ST.oppTeamName;
+  renderTimeouts();renderRosters();renderJP();
+}
+
+// ── SECTIONS ─────────────────────────────────────────────────
+function showSection(id,btn){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('sec-'+id).classList.add('active');if(btn)btn.classList.add('active');
+  if(id==='stats')renderLeaders();if(id==='roster')renderRosters();
+  if(id==='live'){renderPlayerSelects();renderBoxScore();}if(id==='log')renderGameLog();
+  if(id==='shots'){setTimeout(()=>{initCanvas();renderJP();renderPpGrid();renderHmJG();renderShotLog();renderShotStats();},60);}
+  window.scrollTo(0,0);
+}
+
+// ── PLAYER SELECTS ───────────────────────────────────────────
+function renderPlayerSelects(){
+  ['my','opp'].forEach(t=>{const sel=document.getElementById(t+'-player-sel');const cur=sel.value;sel.innerHTML='<option value="">— select —</option>';ST.players[t].forEach((p,i)=>{const o=document.createElement('option');o.value=i;o.textContent='#'+p.num+' '+p.name;sel.appendChild(o);});sel.value=cur;});
+}
+
+// ── LOG ACTION ───────────────────────────────────────────────
+const AL={'2pt':'made 2-pt FG','3pt':'made 3-pt FG','1pt':'made free throw','miss2':'missed 2-pt FG','miss3':'missed 3-pt FG','missft':'missed free throw','reb':'grabbed rebound','ast':'recorded assist','stl':'recorded steal','foul':'committed foul','blk':'blocked a shot','to':'turned it over','timeout':'called timeout'};
+function logAction(team,action){
+  const idx=document.getElementById(team+'-player-sel').value;
+  const pi=idx!==''?parseInt(idx):null;
+  const player=pi!==null?ST.players[team][pi]:null;
+  const pname=player?('#'+player.num+' '+player.name):'Team';
+  const dd={};let sd=0;
+  if(action==='2pt'){sd=2;if(player){dd.pts=2;dd.fg2m=1;dd.fg2a=1;}}
+  if(action==='3pt'){sd=3;if(player){dd.pts=3;dd.fg3m=1;dd.fg3a=1;}}
+  if(action==='1pt'){sd=1;if(player){dd.pts=1;dd.ftm=1;dd.fta=1;}}
+  if(action==='miss2'&&player)dd.fg2a=1;
+  if(action==='miss3'&&player)dd.fg3a=1;
+  if(action==='missft'&&player){dd.fta=1;dd.missft=1;}
+  if(action==='reb'&&player)dd.reb=1;if(action==='ast'&&player)dd.ast=1;
+  if(action==='stl'&&player)dd.stl=1;if(action==='blk'&&player)dd.blk=1;
+  if(action==='foul'&&player)dd.fouls=1;if(action==='to'&&player)dd.to=1;
+  ST[team==='my'?'myScore':'oppScore']+=sd;
+  if(player)Object.entries(dd).forEach(([k,v])=>{player.stats[k]+=v;});
+  document.getElementById('my-score').textContent=ST.myScore;document.getElementById('opp-score').textContent=ST.oppScore;
+  const pid=nid();const play={_id:pid,time:clockStr(),period:ST.period,team,player:pname,action};ST.plays.unshift(play);
+  renderFeed();renderBoxScore();renderShotStats();
+  const desc=`${tl(team)} — ${pname} ${AL[action]}`;
+  pushHist({type:'action',description:desc,team,pi,sd,dd,pid});
+}
+function renderFeed(){
+  const feed=document.getElementById('play-feed');
+  if(!ST.plays.length){feed.innerHTML='<div class="feed-item"><span class="feed-time">—</span><span style="color:var(--color-text-tertiary)">Game not started.</span></div>';return;}
+  feed.innerHTML=ST.plays.slice(0,40).map(p=>{const txt=p.action==='timeout'?`<b>${tl(p.team)}</b> called a timeout`:`<b>${tl(p.team)}</b> — ${p.player} ${AL[p.action]||p.action}`;return`<div class="feed-item"><span class="feed-time">${p.period} ${p.time}</span><span class="feed-txt">${txt}</span></div>`;}).join('');
+}
+
+// ── BOX SCORE ────────────────────────────────────────────────
+function showBox(team,btn){ST.activeBoxTeam=team;document.querySelectorAll('#box-tabs .tab').forEach(t=>t.classList.remove('active'));if(btn)btn.classList.add('active');renderBoxScore();}
+function renderBoxScore(){
+  const pl=ST.players[ST.activeBoxTeam];
+  const rows=pl.map(p=>{const s=p.stats;const fa=s.fg2a+s.fg3a,fm=s.fg2m+s.fg3m;const fp=fa>0?Math.round(fm/fa*100):0,tp=s.fg3a>0?Math.round(s.fg3m/s.fg3a*100):0;const ftA=s.ftm+s.missft,ftP=ftA>0?Math.round(s.ftm/ftA*100):0;return`<tr><td><b>${p.num}</b> ${p.name}</td><td style="text-align:center">${p.pos}</td><td style="text-align:center">${s.pts}</td><td style="text-align:center">${s.reb}</td><td style="text-align:center">${s.ast}</td><td style="text-align:center">${s.stl}</td><td style="text-align:center">${s.blk}</td><td style="text-align:center">${s.to}</td><td style="text-align:center">${fp}%</td><td style="text-align:center">${tp}%</td><td style="text-align:center">${s.ftm}/${ftA}</td><td style="text-align:center">${s.fouls}</td></tr>`;}).join('');
+  document.getElementById('box-table').innerHTML=`<table><thead><tr><th>Player</th><th>POS</th><th>PTS</th><th>REB</th><th>AST</th><th>STL</th><th>BLK</th><th>TO</th><th>FG%</th><th>3P%</th><th>FT</th><th>PF</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+// ── ROSTER ───────────────────────────────────────────────────
+function addPlayer(){
+  const name=document.getElementById('new-name').value.trim(),num=document.getElementById('new-num').value.trim();
+  const team=document.getElementById('new-team').value,pos=document.getElementById('new-pos').value;
+  if(!name)return;ST.players[team].push({name,num,pos,stats:mkS()});
+  document.getElementById('new-name').value='';document.getElementById('new-num').value='';
+  renderRosters();renderPlayerSelects();
+  if(document.getElementById('sec-shots').classList.contains('active')){renderJP();renderPpGrid();renderHmJG();}
+  // persist
+  localStorage.setItem('courtstats_roster',JSON.stringify(ST.players));
+}
+function removePlayer(team,idx){
+  ST.players[team].splice(idx,1);renderRosters();renderPlayerSelects();
+  if(document.getElementById('sec-shots').classList.contains('active')){renderJP();renderPpGrid();renderHmJG();}
+  localStorage.setItem('courtstats_roster',JSON.stringify(ST.players));
+}
+function renderRosters(){
+  ['my','opp'].forEach(t=>{
+    const el=document.getElementById(t+'-roster-list');document.getElementById(t+'-count').textContent=ST.players[t].length;
+    if(!ST.players[t].length){el.innerHTML='<p style="font-size:13px;color:var(--color-text-tertiary)">No players added.</p>';return;}
+    el.innerHTML=ST.players[t].map((p,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:0.5px solid var(--color-border-tertiary);font-size:13px"><span><b>#${p.num}</b> ${p.name}</span><span style="display:flex;gap:6px;align-items:center"><span class="badge">${p.pos}</span><button class="btn danger-btn" style="padding:3px 8px;font-size:11px" onclick="removePlayer('${t}',${i})">Remove</button></span></div>`).join('');
+  });
+}
+
+// ── GAME LOG ─────────────────────────────────────────────────
+function saveGame(){
+  ST.games.push({date:new Date().toLocaleDateString(),myTeamName:ST.myTeamName,oppTeamName:ST.oppTeamName,myScore:ST.myScore,oppScore:ST.oppScore,timeouts:{...ST.timeouts},plays:[...ST.plays],players:JSON.parse(JSON.stringify(ST.players)),shots:[...shots]});
+  localStorage.setItem('courtstats_games',JSON.stringify(ST.games));
+  renderGameLog();showSection('log',document.querySelectorAll('.nav-btn')[3]);
+}
+function renderGameLog(){
+  const el=document.getElementById('game-log-list');
+  if(!ST.games.length){el.innerHTML='<p style="font-size:13px;color:var(--color-text-tertiary);padding:8px 0">No games saved yet.</p>';return;}
+  el.innerHTML=ST.games.map(g=>{const r=g.myScore>g.oppScore?'W':g.myScore<g.oppScore?'L':'T';const c=r==='W'?'success':r==='L'?'danger':'warn';return`<div class="game-log-item"><div><div style="font-size:13px;font-weight:500">${g.myTeamName} ${g.myScore} – ${g.oppScore} ${g.oppTeamName}</div><div style="font-size:12px;color:var(--color-text-secondary)">${g.date} · ${g.plays.length} plays · ${g.shots?g.shots.length:0} shots</div></div><span class="badge ${c}">${r}</span></div>`;}).join('');
+  const gp=ST.games.length,wins=ST.games.filter(g=>g.myScore>g.oppScore).length;
+  const ppg=gp>0?Math.round(ST.games.reduce((a,g)=>a+g.myScore,0)/gp):'—',opp=gp>0?Math.round(ST.games.reduce((a,g)=>a+g.oppScore,0)/gp):'—';
+  document.getElementById('s-gp').textContent=gp;document.getElementById('s-wins').textContent=wins;document.getElementById('s-ppg').textContent=ppg;document.getElementById('s-opp').textContent=opp;
+}
+
+// ── SEASON STATS ─────────────────────────────────────────────
+function renderLeaders(){
+  const stat=document.getElementById('stat-sel').value;
+  const all=[...ST.players.my.map(p=>({...p,team:'my'})),...ST.players.opp.map(p=>({...p,team:'opp'}))];
+  const sorted=all.filter(p=>p.stats[stat]>0).sort((a,b)=>b.stats[stat]-a.stats[stat]).slice(0,7);
+  const el=document.getElementById('leaders-list');
+  if(!sorted.length){el.innerHTML='<p style="font-size:13px;color:var(--color-text-tertiary)">No stats recorded yet.</p>';return;}
+  const max=sorted[0].stats[stat];
+  el.innerHTML=sorted.map(p=>{const pct=max>0?Math.round(p.stats[stat]/max*100):0;const color=p.team==='my'?'#185FA5':'#993C1D';return`<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:3px"><span><b>#${p.num}</b> ${p.name} <span style="color:var(--color-text-tertiary);font-size:11px">${tl(p.team)}</span></span><span style="font-weight:500">${p.stats[stat]}</span></div><div class="bar"><div class="bar-fill" style="width:${pct}%;background:${color}"></div></div></div>`;}).join('');
+}
+
+// ── AI ───────────────────────────────────────────────────────
+async function getAISummary(){
+  if(!ST.plays.length){alert('Log some plays first!');return;}
+  const btn=event.target;btn.textContent='Loading...';btn.disabled=true;
+  const pt=ST.plays.slice(0,20).map(p=>{const txt=p.action==='timeout'?`${tl(p.team)} called a timeout`:`${tl(p.team)} — ${p.player} ${AL[p.action]||p.action}`;return`${p.period} ${p.time}: ${txt}`;}).join('\n');
+  const prompt=`You are a basketball analyst. Play-by-play for ${ST.myTeamName} vs ${ST.oppTeamName} (score: ${ST.myScore}-${ST.oppScore}):\n${pt}\n\nWrite a concise 2-3 sentence game summary highlighting key moments and momentum.`;
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:[{role:'user',content:prompt}]})});
+    const d=await r.json();const text=d.content&&d.content[0]?d.content[0].text:'No summary.';
+    const feed=document.getElementById('play-feed');const div=document.createElement('div');
+    div.style='background:var(--color-background-info);border-radius:var(--border-radius-md);padding:8px;font-size:12px;color:var(--color-text-info);margin-bottom:6px';
+    div.innerHTML='<b>AI summary:</b> '+text;feed.insertBefore(div,feed.firstChild);
+  }catch(e){alert('Could not reach AI. Check your connection.');}
+  btn.textContent='AI summary ↗';btn.disabled=false;
+}
+async function getScoutReport(){
+  const btn=event.target;btn.textContent='Loading...';btn.disabled=true;const box=document.getElementById('scout-box');box.textContent='Analyzing...';
+  const ss=`Shot chart: ${shots.filter(s=>s.team==='my'&&s.result==='made').length} made / ${shots.filter(s=>s.team==='my').length} total. 3PT: ${shots.filter(s=>s.team==='my'&&s.is3&&s.result==='made').length}/${shots.filter(s=>s.team==='my'&&s.is3).length}.`;
+  const pl=ST.players.my.map(p=>`#${p.num} ${p.name} (${p.pos}): ${p.stats.pts}pts ${p.stats.reb}reb ${p.stats.ast}ast FT:${p.stats.ftm}/${p.stats.ftm+p.stats.missft}`).join('\n');
+  const prompt=`High school basketball scout report for ${ST.myTeamName}:\n${pl}\n${ss}\nWrite 3-4 sentences covering standout performers, shooting and FT efficiency, and one tactical suggestion.`;
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:[{role:'user',content:prompt}]})});
+    const d=await r.json();box.textContent=d.content&&d.content[0]?d.content[0].text:'No report.';
+  }catch(e){box.textContent='Could not generate. Check connection.';}
+  btn.textContent='Generate ↗';btn.disabled=false;
+}
+
+// ── LOCAL STORAGE PERSISTENCE ────────────────────────────────
+function loadFromStorage(){
+  try{
+    const r=localStorage.getItem('courtstats_roster');if(r)ST.players=JSON.parse(r);
+    const g=localStorage.getItem('courtstats_games');if(g)ST.games=JSON.parse(g);
+  }catch(e){}
+}
+
+// ── PWA INSTALL ──────────────────────────────────────────────
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt',(e)=>{
+  e.preventDefault();deferredPrompt=e;
+  document.getElementById('install-banner').classList.add('show');
+});
+document.getElementById('install-btn').addEventListener('click',async()=>{
+  if(!deferredPrompt)return;
+  deferredPrompt.prompt();const{outcome}=await deferredPrompt.userChoice;
+  deferredPrompt=null;document.getElementById('install-banner').classList.remove('show');
+});
+document.getElementById('dismiss-btn').addEventListener('click',()=>{
+  document.getElementById('install-banner').classList.remove('show');
+});
+window.addEventListener('appinstalled',()=>{document.getElementById('install-banner').classList.remove('show');});
+
+// ── SERVICE WORKER ───────────────────────────────────────────
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});
+}
+
+// ── INIT ─────────────────────────────────────────────────────
+loadFromStorage();
+renderPlayerSelects();renderBoxScore();renderRosters();renderTimeouts();renderShotStats();renderGameLog();
+window.addEventListener('resize',()=>{if(document.getElementById('sec-shots').classList.contains('active'))initCanvas();});
+</script>
+</body>
+</html>
